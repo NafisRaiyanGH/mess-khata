@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.3 - 2026-12-11
+- Fixed TC06 Selenium test: Chrome's type="email" validation blocked the SQL-injection string before it reached the server, so the login helper timed out. The test now disables browser validation (novalidate) so the server itself rejects the injection, and waits for the "Invalid email or password" message.
+
 ## 1.0.2 - 2026-12-11
 - Fixed TC02 Selenium assertion: the login page link reads "Create an account" ("Create member account" is the register page heading), so TC02 failed on its final assertion. Corrected and re-verified against the live login page.
 

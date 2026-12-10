@@ -75,8 +75,19 @@ def test_TC05_wrong_password_stays_on_login(driver):
 
 
 def test_TC06_sql_injection_does_not_bypass_login(driver):
-    login(driver, "' OR '1'='1", "' OR '1'='1")
+    driver.get(f"{BASE_URL}/login")
+    # The email field is type="email", so Chrome would block the injection
+    # string before it ever reaches the server. Disable browser validation
+    # so the server itself must reject the injection attempt.
+    driver.execute_script(
+        "document.querySelector('form').setAttribute('novalidate', 'novalidate')"
+    )
+    driver.find_element(By.NAME, "email").send_keys("' OR '1'='1")
+    driver.find_element(By.NAME, "password").send_keys("' OR '1'='1")
+    by_testid(driver, "login-submit").click()
+    wait_text(driver, "Invalid email or password")
     assert "/dashboard" not in driver.current_url
+    assert "/login" in driver.current_url
 
 
 def test_TC07_protected_page_redirects(driver):
