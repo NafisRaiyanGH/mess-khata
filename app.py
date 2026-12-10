@@ -21,6 +21,7 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 import sqlite3
 from datetime import date, timedelta
@@ -43,6 +44,10 @@ STATIC_DIR = BASE_DIR / "static"
 
 # In-memory sessions are fine for a local student project/demo.
 SESSIONS: dict[str, dict] = {}
+
+_DB_INIT_LOCK = threading.Lock()
+_DB_INITIALIZED = False
+_DB_INIT_PATH = None
 
 
 # ---------------------------------------------------------------- database
@@ -68,6 +73,20 @@ def check_password(password: str, stored: str) -> bool:
 
 
 def init_db() -> None:
+    """Create tables and seed demo data once per process. The lock stops
+    two parallel first requests from seeding the same demo users twice."""
+    global _DB_INITIALIZED, _DB_INIT_PATH
+    if _DB_INITIALIZED and _DB_INIT_PATH == DB_PATH:
+        return
+    with _DB_INIT_LOCK:
+        if _DB_INITIALIZED and _DB_INIT_PATH == DB_PATH:
+            return
+        _init_db_once()
+        _DB_INIT_PATH = DB_PATH
+        _DB_INITIALIZED = True
+
+
+def _init_db_once() -> None:
     conn = get_db()
     conn.executescript(
         """

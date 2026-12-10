@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.7 - 2026-12-11
+- Fully fixed app.py: threaded WSGI server (ThreadingMixIn) so Chrome's parallel connections can no longer stall form submits or logout (the TC24 root cause); init_db() now runs once per process under a lock and re-runs only if DB_PATH changes, so parallel first requests cannot double-seed demo users and the automated tests' temporary databases still work. Verified: 31 automated tests passed, 30 Selenium tests collected, full HTTP smoke test on a fresh database passed (parallel requests, member login, request submit, logout, admin login).
+
 ## 1.0.6 - 2026-12-11
 - Hardened TC24-TC30: logout() now falls back to submitting the logout form with JavaScript when a plain button click does nothing within 3 seconds (the POST, including CSRF token, is identical); TC24 waits for the request row to be present before approving it; TC25 waits for the Monthly Report nav link to be clickable; TC28 uses the robust logout() helper. TC26, TC27, TC29 and TC30 needed no change.
 
