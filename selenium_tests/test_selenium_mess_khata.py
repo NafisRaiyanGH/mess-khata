@@ -18,7 +18,9 @@ from conftest import BASE_URL, login
 
 
 def wait_url(driver, text):
-    WebDriverWait(driver, 5).until(EC.url_contains(text))
+    # 10 seconds, not 5: the single-threaded dev server can be slow to answer
+    # while Chrome also fetches the page, CSS and script in parallel.
+    WebDriverWait(driver, 10).until(EC.url_contains(text))
 
 
 def wait_text(driver, text):

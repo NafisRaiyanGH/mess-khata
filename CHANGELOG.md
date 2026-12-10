@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.4 - 2026-12-11
+- Fixed TC24 logout timeout: wait_url waited only 5 seconds, which was too short when the single-threaded dev server was busy serving the page, CSS and script in parallel. Raised to 10 seconds (a maximum wait — it returns as soon as the URL changes).
+
 ## 1.0.3 - 2026-12-11
 - Fixed TC06 Selenium test: Chrome's type="email" validation blocked the SQL-injection string before it reached the server, so the login helper timed out. The test now disables browser validation (novalidate) so the server itself rejects the injection, and waits for the "Invalid email or password" message.
 
