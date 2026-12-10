@@ -7,7 +7,7 @@ Test Designed date: [Date]
 Test Executed by: [Student name]  
 Test Execution date: [Fill after running on your PC]
 
-Fill Actual Result and Status from your own execution. Automated equivalents are in `tests/test_app.py`; selected browser cases are in `selenium_tests/`.
+Fill Actual Result and Status from your own execution. Automated equivalents are in `tests/test_app.py`; browser equivalents for all 30 cases (TC01-TC30, in order) are in `selenium_tests/test_selenium_mess_khata.py`.
 
 ## TC01: Verify health API returns OK
 

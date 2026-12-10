@@ -28,7 +28,7 @@ VS Code terminal-e:
 ```powershell
 py -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 ## Step 2: Automated test run koro (terminal stats)

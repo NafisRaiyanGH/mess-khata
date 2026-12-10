@@ -1,4 +1,4 @@
-"""Selenium browser tests for Mess-Khata.
+"""Selenium browser tests for Mess-Khata, in TC01-TC30 order.
 
 Start the app first in another terminal:
     py app.py
@@ -35,11 +35,24 @@ def unique_email(prefix):
     return f"{prefix}{int(time.time() * 1000)}@selenium.test"
 
 
-def test_TC01_login_page_loads(driver):
+def logout(driver):
+    driver.find_element(By.XPATH, "//button[text()='Logout']").click()
+    wait_url(driver, "/login")
+
+
+def test_TC01_health_api_returns_ok(driver):
+    driver.get(f"{BASE_URL}/api/health")
+    assert "Mess-Khata" in driver.page_source
+    assert '"ok"' in driver.page_source
+
+
+def test_TC02_login_page_loads(driver):
     driver.get(f"{BASE_URL}/login")
     assert "Mess-Khata" in driver.page_source
+    assert driver.find_element(By.NAME, "email").is_displayed()
     assert driver.find_element(By.NAME, "password").is_displayed()
     assert by_testid(driver, "login-submit").is_displayed()
+    assert "Create member account" in driver.page_source
 
 
 def test_TC03_admin_login(driver):
@@ -98,6 +111,24 @@ def test_TC09_duplicate_email_rejected(driver):
     assert "This email is already registered." in driver.page_source
 
 
+def test_TC10_short_password_blocked(driver):
+    driver.get(f"{BASE_URL}/register")
+    driver.find_element(By.NAME, "name").send_keys("Short Password")
+    driver.find_element(By.NAME, "email").send_keys(unique_email("short"))
+    password = driver.find_element(By.NAME, "password")
+    password.send_keys("123")
+    by_testid(driver, "register-submit").click()
+    assert "/register" in driver.current_url
+    assert password.get_attribute("validationMessage")
+
+
+def test_TC11_dashboard_shows_summary(driver):
+    login(driver, "admin@messkhata.test", "Admin@123")
+    wait_url(driver, "/dashboard")
+    for label in ["Active members", "Meals this month", "Grocery cost", "Meal rate"]:
+        assert label in driver.page_source
+
+
 def test_TC12_member_search(driver):
     login(driver, "member@messkhata.test", "Member@123")
     driver.get(f"{BASE_URL}/members?q=Talha")
@@ -117,15 +148,42 @@ def test_TC13_admin_adds_member(driver):
     assert "Member added successfully" in driver.page_source
 
 
+def test_TC14_member_cannot_add_member(driver):
+    login(driver, "member@messkhata.test", "Member@123")
+    driver.get(f"{BASE_URL}/members")
+    assert not driver.find_elements(By.CSS_SELECTOR, "[data-testid='add-member-submit']")
+
+
 def test_TC15_member_saves_future_meals(driver):
     login(driver, "member@messkhata.test", "Member@123")
     driver.get(f"{BASE_URL}/meals")
     tomorrow = (date.today() + timedelta(days=1)).isoformat()
     date_input = driver.find_element(By.NAME, "meal_date")
     driver.execute_script("arguments[0].value = arguments[1];", date_input, tomorrow)
+    for meal in ("breakfast", "lunch"):
+        box = driver.find_element(By.NAME, meal)
+        if not box.is_selected():
+            box.click()
+    dinner = driver.find_element(By.NAME, "dinner")
+    if dinner.is_selected():
+        dinner.click()
     by_testid(driver, "save-meals-submit").click()
     wait_text(driver, "Meal preference saved")
     assert "Meal preference saved" in driver.page_source
+
+
+def test_TC16_past_meal_date_rejected(driver):
+    login(driver, "member@messkhata.test", "Member@123")
+    driver.get(f"{BASE_URL}/meals")
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    date_input = driver.find_element(By.NAME, "meal_date")
+    driver.execute_script(
+        "arguments[0].removeAttribute('min'); arguments[0].value = arguments[1];",
+        date_input, yesterday,
+    )
+    by_testid(driver, "save-meals-submit").click()
+    wait_text(driver, "Past meal dates cannot be changed")
+    assert "Past meal dates cannot be changed" in driver.page_source
 
 
 def test_TC17_admin_adds_grocery(driver):
@@ -140,6 +198,25 @@ def test_TC17_admin_adds_grocery(driver):
     assert item in driver.page_source
 
 
+def test_TC18_negative_grocery_rejected(driver):
+    login(driver, "admin@messkhata.test", "Admin@123")
+    driver.get(f"{BASE_URL}/groceries")
+    driver.find_element(By.NAME, "item").send_keys("Negative item")
+    amount = driver.find_element(By.NAME, "amount")
+    driver.execute_script(
+        "arguments[0].removeAttribute('min'); arguments[0].value = '-500';", amount
+    )
+    by_testid(driver, "add-grocery-submit").click()
+    wait_text(driver, "positive amount")
+    assert "positive amount" in driver.page_source
+
+
+def test_TC19_member_cannot_add_grocery(driver):
+    login(driver, "member@messkhata.test", "Member@123")
+    driver.get(f"{BASE_URL}/groceries")
+    assert not driver.find_elements(By.CSS_SELECTOR, "[data-testid='add-grocery-submit']")
+
+
 def test_TC20_admin_records_payment(driver):
     login(driver, "admin@messkhata.test", "Admin@123")
     driver.get(f"{BASE_URL}/payments")
@@ -148,6 +225,18 @@ def test_TC20_admin_records_payment(driver):
     by_testid(driver, "record-payment-submit").click()
     wait_text(driver, "Payment recorded")
     assert "Payment recorded" in driver.page_source
+
+
+def test_TC21_zero_payment_rejected(driver):
+    login(driver, "admin@messkhata.test", "Admin@123")
+    driver.get(f"{BASE_URL}/payments")
+    amount = driver.find_element(By.NAME, "amount")
+    driver.execute_script(
+        "arguments[0].removeAttribute('min'); arguments[0].value = '0';", amount
+    )
+    by_testid(driver, "record-payment-submit").click()
+    wait_text(driver, "positive amount")
+    assert "positive amount" in driver.page_source
 
 
 def test_TC22_admin_updates_menu(driver):
@@ -174,114 +263,6 @@ def test_TC23_member_submits_request(driver):
     assert title in driver.page_source
 
 
-def test_TC25_report_page_opens(driver):
-    login(driver, "admin@messkhata.test", "Admin@123")
-    by_testid(driver, "nav-report").click()
-    wait_url(driver, "/report")
-    assert "Monthly Report" in driver.page_source
-    assert "Meal rate" in driver.page_source
-
-
-def test_TC28_logout_blocks_dashboard(driver):
-    login(driver, "admin@messkhata.test", "Admin@123")
-    driver.find_element(By.XPATH, "//button[text()='Logout']").click()
-    wait_url(driver, "/login")
-    driver.get(f"{BASE_URL}/dashboard")
-    assert "/login" in driver.current_url
-
-
-def test_TC29_xss_text_is_escaped(driver):
-    login(driver, "member@messkhata.test", "Member@123")
-    driver.get(f"{BASE_URL}/requests")
-    driver.find_element(By.NAME, "title").send_keys("<script>alert(1)</script>")
-    driver.find_element(By.NAME, "details").send_keys("xss check")
-    by_testid(driver, "submit-request-submit").click()
-    wait_text(driver, "xss check")
-    assert "<script>alert(1)</script>" not in driver.page_source
-    assert "&lt;script&gt;" in driver.page_source
-
-
-def logout(driver):
-    driver.find_element(By.XPATH, "//button[text()='Logout']").click()
-    wait_url(driver, "/login")
-
-
-def test_TC02_login_page_elements(driver):
-    driver.get(f"{BASE_URL}/login")
-    assert driver.find_element(By.NAME, "email").is_displayed()
-    assert driver.find_element(By.NAME, "password").is_displayed()
-    assert "Create member account" in driver.page_source
-
-
-def test_TC10_short_password_blocked(driver):
-    driver.get(f"{BASE_URL}/register")
-    driver.find_element(By.NAME, "name").send_keys("Short Password")
-    driver.find_element(By.NAME, "email").send_keys(unique_email("short"))
-    password = driver.find_element(By.NAME, "password")
-    password.send_keys("123")
-    by_testid(driver, "register-submit").click()
-    assert "/register" in driver.current_url
-    assert password.get_attribute("validationMessage")
-
-
-def test_TC11_dashboard_shows_summary(driver):
-    login(driver, "admin@messkhata.test", "Admin@123")
-    wait_url(driver, "/dashboard")
-    for label in ["Active members", "Meals this month", "Grocery cost", "Meal rate"]:
-        assert label in driver.page_source
-
-
-def test_TC14_member_cannot_add_member(driver):
-    login(driver, "member@messkhata.test", "Member@123")
-    driver.get(f"{BASE_URL}/members")
-    assert not driver.find_elements(By.CSS_SELECTOR, "[data-testid='add-member-submit']")
-
-
-def test_TC16_past_meal_date_rejected(driver):
-    login(driver, "member@messkhata.test", "Member@123")
-    driver.get(f"{BASE_URL}/meals")
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
-    date_input = driver.find_element(By.NAME, "meal_date")
-    driver.execute_script(
-        "arguments[0].removeAttribute('min'); arguments[0].value = arguments[1];",
-        date_input, yesterday,
-    )
-    by_testid(driver, "save-meals-submit").click()
-    wait_text(driver, "Past meal dates cannot be changed")
-    assert "Past meal dates cannot be changed" in driver.page_source
-
-
-def test_TC18_negative_grocery_rejected(driver):
-    login(driver, "admin@messkhata.test", "Admin@123")
-    driver.get(f"{BASE_URL}/groceries")
-    driver.find_element(By.NAME, "item").send_keys("Negative item")
-    amount = driver.find_element(By.NAME, "amount")
-    driver.execute_script(
-        "arguments[0].removeAttribute('min'); arguments[0].value = '-100';", amount
-    )
-    by_testid(driver, "add-grocery-submit").click()
-    wait_text(driver, "positive amount")
-    assert "positive amount" in driver.page_source
-
-
-def test_TC19_member_cannot_add_grocery(driver):
-    login(driver, "member@messkhata.test", "Member@123")
-    driver.get(f"{BASE_URL}/groceries")
-    assert not driver.find_elements(By.CSS_SELECTOR, "[data-testid='add-grocery-submit']")
-
-
-def test_TC21_zero_payment_rejected(driver):
-    login(driver, "admin@messkhata.test", "Admin@123")
-    driver.get(f"{BASE_URL}/payments")
-    amount = driver.find_element(By.NAME, "amount")
-    driver.execute_script(
-        "arguments[0].removeAttribute('min'); arguments[0].value = '0';", amount
-    )
-    by_testid(driver, "record-payment-submit").click()
-    wait_text(driver, "positive amount")
-    assert "positive amount" in driver.page_source
-
-
 def test_TC24_admin_approves_request(driver):
     title = f"Approve me {int(time.time() * 1000)}"
     login(driver, "member@messkhata.test", "Member@123")
@@ -302,6 +283,14 @@ def test_TC24_admin_approves_request(driver):
     assert "Approved" in row.text
 
 
+def test_TC25_report_page_opens(driver):
+    login(driver, "admin@messkhata.test", "Admin@123")
+    by_testid(driver, "nav-report").click()
+    wait_url(driver, "/report")
+    assert "Monthly Report" in driver.page_source
+    assert "Meal rate" in driver.page_source
+
+
 def test_TC26_summary_api_requires_login(driver):
     driver.get(f"{BASE_URL}/api/summary")
     assert "unauthorized" in driver.page_source.lower()
@@ -312,6 +301,25 @@ def test_TC27_summary_api_returns_report(driver):
     driver.get(f"{BASE_URL}/api/summary")
     assert "meal_rate" in driver.page_source
     assert "total_grocery" in driver.page_source
+
+
+def test_TC28_logout_blocks_dashboard(driver):
+    login(driver, "admin@messkhata.test", "Admin@123")
+    driver.find_element(By.XPATH, "//button[text()='Logout']").click()
+    wait_url(driver, "/login")
+    driver.get(f"{BASE_URL}/dashboard")
+    assert "/login" in driver.current_url
+
+
+def test_TC29_xss_text_is_escaped(driver):
+    login(driver, "member@messkhata.test", "Member@123")
+    driver.get(f"{BASE_URL}/requests")
+    driver.find_element(By.NAME, "title").send_keys("<script>alert(1)</script>")
+    driver.find_element(By.NAME, "details").send_keys("xss check")
+    by_testid(driver, "submit-request-submit").click()
+    wait_text(driver, "xss check")
+    assert "<script>alert(1)</script>" not in driver.page_source
+    assert "&lt;script&gt;" in driver.page_source
 
 
 def test_TC30_unknown_page_returns_404(driver):

@@ -39,7 +39,7 @@ Deadline: **5 January 2027, 10:00 AM**, teacher's office. All team members must 
 
 - [ ] App runs with `py app.py` and opens at `http://127.0.0.1:5000`.
 - [ ] Admin and member demo login both work.
-- [ ] `pytest tests -v` result is saved.
+- [ ] `python -m pytest tests -v` result is saved.
 - [ ] Selenium tests are run with the app running; result is saved.
 - [ ] HTML test report is generated if required.
 - [ ] Failed-test screenshots and defect log are included if any test fails.

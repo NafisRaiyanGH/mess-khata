@@ -61,7 +61,7 @@ Change/remove demo accounts before any real deployment.
 ```powershell
 py -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 python -m pytest tests -v
 ```
 
@@ -100,11 +100,24 @@ mess-khata-web/
 │   ├── conftest.py
 │   └── test_selenium_mess_khata.py
 ├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── SELENIUM_GUIDE.md
 │   ├── SQAT_REPORT_DRAFT.md
+│   ├── SUBMISSION_CHECKLIST.md
 │   ├── TEST_CASES.md
 │   ├── TEST_CASES_DETAILED.md
-│   └── SUBMISSION_CHECKLIST.md
+│   └── TEST_EVIDENCE_GUIDE.md
+├── evidence/
+│   ├── app-screenshots/
+│   ├── code-screenshots/
+│   └── terminal/
+├── tools/
+│   └── capture_screenshots.py
+├── .github/workflows/ci.yml
+├── Dockerfile
+├── requirements.txt
 ├── requirements-dev.txt
+├── RUN_GUIDE_BANGLA.md
 └── README.md
 ```
 
@@ -127,7 +140,7 @@ git init
 git add .
 git commit -m "Initial commit: Mess-Khata full-stack app with Selenium tests"
 git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/mess-khata.git
+git remote add origin https://github.com/NafisRaiyanGH/mess-khata.git
 git push -u origin main
 ```
 

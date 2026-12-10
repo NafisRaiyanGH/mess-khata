@@ -6,7 +6,7 @@ Test designed by: [Student name]
 Test executed by: [Student name]  
 Execution date: [Fill after running on your PC]
 
-> Automated equivalents are in `tests/test_app.py`. Browser equivalents for selected cases are in `selenium_tests/`. Record your own execution date and result; do not copy a result you did not run.
+> Automated equivalents are in `tests/test_app.py`. Browser equivalents for all 30 cases (TC01-TC30, in order) are in `selenium_tests/test_selenium_mess_khata.py`. Record your own execution date and result; do not copy a result you did not run.
 
 | ID | Module | Priority | Type | Test title / steps | Test data | Expected result | Actual result | Status |
 |---|---|---|---|---|---|---|---|---|

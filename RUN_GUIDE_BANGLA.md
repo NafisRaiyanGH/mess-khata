@@ -13,7 +13,7 @@ VS Code-e **Terminal → New Terminal** khule ek ek kore chalao:
 ```powershell
 py -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 Terminal-er shurute `(.venv)` dekhale environment active hoyeche.
