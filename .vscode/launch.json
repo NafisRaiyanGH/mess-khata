@@ -1,0 +1,1 @@
+{"configurations":[{"console":"integratedTerminal","justMyCode":true,"name":"Run Mess-Khata","program":"${workspaceFolder}/app.py","request":"launch","type":"debugpy"}],"version":"0.2.0"}
