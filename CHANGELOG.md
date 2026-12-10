@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.5 - 2026-12-11
+- Fixed TC24 logout timeout for good: the dev server was single-threaded (wsgiref make_server default), so while Chrome held several connections open at once (page, CSS, script, favicon) the logout POST could stall past even the 10-second wait. The server now uses a threaded WSGI server (ThreadingMixIn), so parallel requests are answered immediately. Verified: 6 parallel requests all answered in 0.32s or less, logout still redirects to the login page.
+
 ## 1.0.4 - 2026-12-11
 - Fixed TC24 logout timeout: wait_url waited only 5 seconds, which was too short when the single-threaded dev server was busy serving the page, CSS and script in parallel. Raised to 10 seconds (a maximum wait — it returns as soon as the URL changes).
 

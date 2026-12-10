@@ -27,7 +27,15 @@ from datetime import date, timedelta
 from http.cookies import SimpleCookie
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
-from wsgiref.simple_server import make_server
+from socketserver import ThreadingMixIn
+from wsgiref.simple_server import WSGIServer, make_server
+
+
+class ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
+    """Threaded dev server: Chrome opens several connections at once
+    (page, CSS, script, favicon). A single-threaded server can stall a
+    form submit or logout behind those, so Selenium waits time out."""
+    daemon_threads = True
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = Path(os.environ.get("MESS_KHATA_DB", BASE_DIR / "mess_khata.db"))
@@ -883,5 +891,5 @@ if __name__ == "__main__":
     print("Demo admin: admin@messkhata.test / Admin@123")
     print("Demo member: member@messkhata.test / Member@123")
     host = os.environ.get("HOST", "127.0.0.1")
-    with make_server(host, port, application) as server:
+    with make_server(host, port, application, server_class=ThreadingWSGIServer) as server:
         server.serve_forever()
