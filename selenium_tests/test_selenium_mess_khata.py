@@ -52,7 +52,7 @@ def test_TC02_login_page_loads(driver):
     assert driver.find_element(By.NAME, "email").is_displayed()
     assert driver.find_element(By.NAME, "password").is_displayed()
     assert by_testid(driver, "login-submit").is_displayed()
-    assert "Create member account" in driver.page_source
+    assert "Create an account" in driver.page_source
 
 
 def test_TC03_admin_login(driver):

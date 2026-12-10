@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.2 - 2026-12-11
+- Fixed TC02 Selenium assertion: the login page link reads "Create an account" ("Create member account" is the register page heading), so TC02 failed on its final assertion. Corrected and re-verified against the live login page.
+
 ## 1.0.1 - 2026-12-11
 - Selenium tests reordered into strict TC01-TC30 ascending order; TC01/TC02 aligned with the documented test cases (health API, then login page).
 - Documentation commands corrected to `python -m pip` / `python -m pytest` throughout; README project structure and GitHub repository link updated.
