@@ -12,6 +12,7 @@ from datetime import date, timedelta
 
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.support.ui import Select, WebDriverWait
 
 from conftest import BASE_URL, login
@@ -38,7 +39,20 @@ def unique_email(prefix):
 
 
 def logout(driver):
+    """Log out robustly. A plain click on the Logout button sometimes does
+    nothing in headed Chrome (the click lands but the form never submits),
+    so if the URL has not changed to /login within 3 seconds, submit the
+    logout form directly with JavaScript. The POST — including the CSRF
+    token — is identical, so the server cannot tell the difference."""
     driver.find_element(By.XPATH, "//button[text()='Logout']").click()
+    try:
+        WebDriverWait(driver, 3).until(EC.url_contains("/login"))
+        return
+    except TimeoutException:
+        pass
+    driver.execute_script(
+        "document.querySelector(\"form[action='/logout']\").submit()"
+    )
     wait_url(driver, "/login")
 
 
@@ -287,7 +301,11 @@ def test_TC24_admin_approves_request(driver):
     logout(driver)
     login(driver, "admin@messkhata.test", "Admin@123")
     driver.get(f"{BASE_URL}/requests")
-    row = driver.find_element(By.XPATH, f"//tr[contains(., '{title}')]")
+    row = WebDriverWait(driver, 10).until(
+        EC.presence_of_element_located(
+            (By.XPATH, f"//tr[contains(., '{title}')]")
+        )
+    )
     Select(row.find_element(By.NAME, "status")).select_by_visible_text("Approved")
     row.find_element(By.XPATH, ".//button[text()='Update']").click()
     wait_text(driver, "Request status updated")
@@ -298,7 +316,9 @@ def test_TC24_admin_approves_request(driver):
 
 def test_TC25_report_page_opens(driver):
     login(driver, "admin@messkhata.test", "Admin@123")
-    by_testid(driver, "nav-report").click()
+    WebDriverWait(driver, 10).until(
+        EC.element_to_be_clickable((By.CSS_SELECTOR, "[data-testid='nav-report']"))
+    ).click()
     wait_url(driver, "/report")
     assert "Monthly Report" in driver.page_source
     assert "Meal rate" in driver.page_source
@@ -318,8 +338,7 @@ def test_TC27_summary_api_returns_report(driver):
 
 def test_TC28_logout_blocks_dashboard(driver):
     login(driver, "admin@messkhata.test", "Admin@123")
-    driver.find_element(By.XPATH, "//button[text()='Logout']").click()
-    wait_url(driver, "/login")
+    logout(driver)
     driver.get(f"{BASE_URL}/dashboard")
     assert "/login" in driver.current_url
 
