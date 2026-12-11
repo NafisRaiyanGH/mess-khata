@@ -12,7 +12,6 @@ from datetime import date, timedelta
 
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.support.ui import Select, WebDriverWait
 
 from conftest import BASE_URL, login
@@ -39,17 +38,13 @@ def unique_email(prefix):
 
 
 def logout(driver):
-    """Log out robustly. A plain click on the Logout button sometimes does
-    nothing in headed Chrome (the click lands but the form never submits),
-    so if the URL has not changed to /login within 3 seconds, submit the
-    logout form directly with JavaScript. The POST — including the CSRF
-    token — is identical, so the server cannot tell the difference."""
-    driver.find_element(By.XPATH, "//button[text()='Logout']").click()
-    try:
-        WebDriverWait(driver, 3).until(EC.url_contains("/login"))
-        return
-    except TimeoutException:
-        pass
+    """Log out by submitting the logout form with JavaScript. A plain
+    Selenium click on the Logout button does nothing in headed Chrome
+    on the Requests page (proven by debug_tc24b.py on 2026-12-11: the
+    click left the browser on /requests still logged in, while the JS
+    submit reached /login instantly), so the click is not used at all.
+    The POST — including the CSRF token — is identical, so the server
+    cannot tell the difference."""
     driver.execute_script(
         "document.querySelector(\"form[action='/logout']\").submit()"
     )

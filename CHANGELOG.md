@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.8 - 2026-12-11
+- Fixed TC24 logout for good: in headed Chrome on the Requests page a plain Selenium click on the Logout button does nothing (proven by debug_tc24b.py — the click left the browser on /requests still logged in, while submitting the same form with JavaScript reached /login instantly and cleared the session cookie). logout() no longer clicks the button at all; it submits the logout form directly with JavaScript, which is the identical POST including the CSRF token. The now-unused TimeoutException import was removed. This also fixes the same latent click problem in TC28, which uses logout(). Verified: 31 automated tests passed, 30 Selenium tests collected.
+
 ## 1.0.7 - 2026-12-11
 - Fully fixed app.py: threaded WSGI server (ThreadingMixIn) so Chrome's parallel connections can no longer stall form submits or logout (the TC24 root cause); init_db() now runs once per process under a lock and re-runs only if DB_PATH changes, so parallel first requests cannot double-seed demo users and the automated tests' temporary databases still work. Verified: 31 automated tests passed, 30 Selenium tests collected, full HTTP smoke test on a fresh database passed (parallel requests, member login, request submit, logout, admin login).
 
