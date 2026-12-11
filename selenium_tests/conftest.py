@@ -35,8 +35,11 @@ def login(driver, email, password):
     driver.get(f"{BASE_URL}/login")
     driver.find_element("name", "email").send_keys(email)
     driver.find_element("name", "password").send_keys(password)
-    driver.find_element("css selector", "[data-testid='login-submit']").click()
-    WebDriverWait(driver, 10).until(
+    driver.execute_script(
+        "arguments[0].click();",
+        driver.find_element("css selector", "[data-testid='login-submit']"),
+    )
+    WebDriverWait(driver, 15).until(
         lambda d: "/dashboard" in d.current_url
         or "Invalid email or password" in d.page_source
     )

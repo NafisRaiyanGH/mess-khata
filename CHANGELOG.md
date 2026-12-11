@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.9 - 2026-12-11
+- Hardened the Selenium suite for full 30-test runs: every button/link click now goes through a js_click() helper (JavaScript click) instead of Selenium's mouse click, after the Logout click was proven to land but do nothing in headed Chrome and the same flakiness showed up in submit buttons (different tests failed on different full-suite runs — TC15/TC16, then TC23/TC24, then TC21/TC29 — while each passed in small groups). A JavaScript click still runs the browser's own form validation, unlike form.submit(), so TC10's short-password block and the other validation tests still work. Waits raised from 10 to 15 seconds for headroom on a modest laptop. Verified: 31 automated tests passed, 30 Selenium tests collected.
+
 ## 1.0.8 - 2026-12-11
 - Fixed TC24 logout for good: in headed Chrome on the Requests page a plain Selenium click on the Logout button does nothing (proven by debug_tc24b.py — the click left the browser on /requests still logged in, while submitting the same form with JavaScript reached /login instantly and cleared the session cookie). logout() no longer clicks the button at all; it submits the logout form directly with JavaScript, which is the identical POST including the CSRF token. The now-unused TimeoutException import was removed. This also fixes the same latent click problem in TC28, which uses logout(). Verified: 31 automated tests passed, 30 Selenium tests collected.
 

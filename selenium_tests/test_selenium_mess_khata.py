@@ -18,19 +18,30 @@ from conftest import BASE_URL, login
 
 
 def wait_url(driver, text):
-    # 10 seconds, not 5: the single-threaded dev server can be slow to answer
-    # while Chrome also fetches the page, CSS and script in parallel.
-    WebDriverWait(driver, 10).until(EC.url_contains(text))
+    # 15 seconds: the dev server can be slow to answer while Chrome also
+    # fetches the page, CSS and script in parallel, and the full 30-test
+    # suite runs Chrome fresh for every test on a modest laptop.
+    WebDriverWait(driver, 15).until(EC.url_contains(text))
 
 
 def wait_text(driver, text):
-    WebDriverWait(driver, 10).until(
+    WebDriverWait(driver, 15).until(
         EC.text_to_be_present_in_element((By.TAG_NAME, "body"), text)
     )
 
 
 def by_testid(driver, testid):
     return driver.find_element(By.CSS_SELECTOR, f"[data-testid='{testid}']")
+
+
+def js_click(driver, element):
+    """Click an element with JavaScript instead of Selenium's mouse click.
+    A plain Selenium click sometimes lands but does nothing in headed
+    Chrome (proven by the Logout button in TC24: the click left the
+    browser on the page, while a JavaScript action worked instantly).
+    A JavaScript click still runs the browser's own form validation,
+    unlike form.submit(), so validation tests such as TC10 still work."""
+    driver.execute_script("arguments[0].click();", element)
 
 
 def unique_email(prefix):
@@ -95,7 +106,7 @@ def test_TC06_sql_injection_does_not_bypass_login(driver):
     )
     driver.find_element(By.NAME, "email").send_keys("' OR '1'='1")
     driver.find_element(By.NAME, "password").send_keys("' OR '1'='1")
-    by_testid(driver, "login-submit").click()
+    js_click(driver, by_testid(driver, "login-submit"))
     wait_text(driver, "Invalid email or password")
     assert "/dashboard" not in driver.current_url
     assert "/login" in driver.current_url
@@ -113,7 +124,7 @@ def test_TC08_register_new_member(driver):
     driver.find_element(By.NAME, "email").send_keys(email)
     driver.find_element(By.NAME, "phone").send_keys("01712345678")
     driver.find_element(By.NAME, "password").send_keys("Student@123")
-    by_testid(driver, "register-submit").click()
+    js_click(driver, by_testid(driver, "register-submit"))
     wait_url(driver, "/login")
     login(driver, email, "Student@123")
     wait_url(driver, "/dashboard")
@@ -124,7 +135,7 @@ def test_TC09_duplicate_email_rejected(driver):
     driver.find_element(By.NAME, "name").send_keys("Duplicate Student")
     driver.find_element(By.NAME, "email").send_keys("member@messkhata.test")
     driver.find_element(By.NAME, "password").send_keys("Student@123")
-    by_testid(driver, "register-submit").click()
+    js_click(driver, by_testid(driver, "register-submit"))
     WebDriverWait(driver, 10).until(
         EC.text_to_be_present_in_element(
             (By.TAG_NAME, "body"), "This email is already registered."
@@ -139,7 +150,7 @@ def test_TC10_short_password_blocked(driver):
     driver.find_element(By.NAME, "email").send_keys(unique_email("short"))
     password = driver.find_element(By.NAME, "password")
     password.send_keys("123")
-    by_testid(driver, "register-submit").click()
+    js_click(driver, by_testid(driver, "register-submit"))
     assert "/register" in driver.current_url
     assert password.get_attribute("validationMessage")
 
@@ -165,7 +176,7 @@ def test_TC13_admin_adds_member(driver):
     driver.find_element(By.NAME, "email").send_keys(unique_email("member"))
     driver.find_element(By.NAME, "phone").send_keys("01799999999")
     driver.find_element(By.NAME, "password").send_keys("Member@123")
-    by_testid(driver, "add-member-submit").click()
+    js_click(driver, by_testid(driver, "add-member-submit"))
     wait_text(driver, "Member added successfully")
     assert "Member added successfully" in driver.page_source
 
@@ -185,11 +196,11 @@ def test_TC15_member_saves_future_meals(driver):
     for meal in ("breakfast", "lunch"):
         box = driver.find_element(By.NAME, meal)
         if not box.is_selected():
-            box.click()
+            js_click(driver, box)
     dinner = driver.find_element(By.NAME, "dinner")
     if dinner.is_selected():
-        dinner.click()
-    by_testid(driver, "save-meals-submit").click()
+        js_click(driver, dinner)
+    js_click(driver, by_testid(driver, "save-meals-submit"))
     wait_text(driver, "Meal preference saved")
     assert "Meal preference saved" in driver.page_source
 
@@ -203,7 +214,7 @@ def test_TC16_past_meal_date_rejected(driver):
         "arguments[0].removeAttribute('min'); arguments[0].value = arguments[1];",
         date_input, yesterday,
     )
-    by_testid(driver, "save-meals-submit").click()
+    js_click(driver, by_testid(driver, "save-meals-submit"))
     wait_text(driver, "Past meal dates cannot be changed")
     assert "Past meal dates cannot be changed" in driver.page_source
 
@@ -214,7 +225,7 @@ def test_TC17_admin_adds_grocery(driver):
     item = f"Selenium rice {int(time.time())}"
     driver.find_element(By.NAME, "item").send_keys(item)
     driver.find_element(By.NAME, "amount").send_keys("1500")
-    by_testid(driver, "add-grocery-submit").click()
+    js_click(driver, by_testid(driver, "add-grocery-submit"))
     wait_text(driver, "Grocery expense added")
     assert "Grocery expense added" in driver.page_source
     assert item in driver.page_source
@@ -228,7 +239,7 @@ def test_TC18_negative_grocery_rejected(driver):
     driver.execute_script(
         "arguments[0].removeAttribute('min'); arguments[0].value = '-500';", amount
     )
-    by_testid(driver, "add-grocery-submit").click()
+    js_click(driver, by_testid(driver, "add-grocery-submit"))
     wait_text(driver, "positive amount")
     assert "positive amount" in driver.page_source
 
@@ -244,7 +255,7 @@ def test_TC20_admin_records_payment(driver):
     driver.get(f"{BASE_URL}/payments")
     driver.find_element(By.NAME, "amount").send_keys("1000")
     Select(driver.find_element(By.NAME, "method")).select_by_visible_text("bKash")
-    by_testid(driver, "record-payment-submit").click()
+    js_click(driver, by_testid(driver, "record-payment-submit"))
     wait_text(driver, "Payment recorded")
     assert "Payment recorded" in driver.page_source
 
@@ -256,7 +267,7 @@ def test_TC21_zero_payment_rejected(driver):
     driver.execute_script(
         "arguments[0].removeAttribute('min'); arguments[0].value = '0';", amount
     )
-    by_testid(driver, "record-payment-submit").click()
+    js_click(driver, by_testid(driver, "record-payment-submit"))
     wait_text(driver, "positive amount")
     assert "positive amount" in driver.page_source
 
@@ -268,7 +279,7 @@ def test_TC22_admin_updates_menu(driver):
     driver.find_element(By.NAME, "breakfast").send_keys("Paratha")
     driver.find_element(By.NAME, "lunch").send_keys("Polao")
     driver.find_element(By.NAME, "dinner").send_keys("Soup")
-    by_testid(driver, "save-menu-submit").click()
+    js_click(driver, by_testid(driver, "save-menu-submit"))
     wait_text(driver, "Menu updated")
     assert "Menu updated" in driver.page_source
 
@@ -279,7 +290,7 @@ def test_TC23_member_submits_request(driver):
     title = f"Selenium request {int(time.time())}"
     driver.find_element(By.NAME, "title").send_keys(title)
     driver.find_element(By.NAME, "details").send_keys("Please buy eggs.")
-    by_testid(driver, "submit-request-submit").click()
+    js_click(driver, by_testid(driver, "submit-request-submit"))
     wait_text(driver, "Request submitted")
     assert "Request submitted" in driver.page_source
     assert title in driver.page_source
@@ -291,7 +302,7 @@ def test_TC24_admin_approves_request(driver):
     driver.get(f"{BASE_URL}/requests")
     driver.find_element(By.NAME, "title").send_keys(title)
     driver.find_element(By.NAME, "details").send_keys("Please approve.")
-    by_testid(driver, "submit-request-submit").click()
+    js_click(driver, by_testid(driver, "submit-request-submit"))
     wait_text(driver, "Request submitted")
     logout(driver)
     login(driver, "admin@messkhata.test", "Admin@123")
@@ -302,7 +313,7 @@ def test_TC24_admin_approves_request(driver):
         )
     )
     Select(row.find_element(By.NAME, "status")).select_by_visible_text("Approved")
-    row.find_element(By.XPATH, ".//button[text()='Update']").click()
+    js_click(driver, row.find_element(By.XPATH, ".//button[text()='Update']"))
     wait_text(driver, "Request status updated")
     assert "Request status updated" in driver.page_source
     row = driver.find_element(By.XPATH, f"//tr[contains(., '{title}')]")
@@ -311,9 +322,10 @@ def test_TC24_admin_approves_request(driver):
 
 def test_TC25_report_page_opens(driver):
     login(driver, "admin@messkhata.test", "Admin@123")
-    WebDriverWait(driver, 10).until(
+    nav_report = WebDriverWait(driver, 15).until(
         EC.element_to_be_clickable((By.CSS_SELECTOR, "[data-testid='nav-report']"))
-    ).click()
+    )
+    js_click(driver, nav_report)
     wait_url(driver, "/report")
     assert "Monthly Report" in driver.page_source
     assert "Meal rate" in driver.page_source
@@ -343,7 +355,7 @@ def test_TC29_xss_text_is_escaped(driver):
     driver.get(f"{BASE_URL}/requests")
     driver.find_element(By.NAME, "title").send_keys("<script>alert(1)</script>")
     driver.find_element(By.NAME, "details").send_keys("xss check")
-    by_testid(driver, "submit-request-submit").click()
+    js_click(driver, by_testid(driver, "submit-request-submit"))
     wait_text(driver, "xss check")
     assert "<script>alert(1)</script>" not in driver.page_source
     assert "&lt;script&gt;" in driver.page_source
