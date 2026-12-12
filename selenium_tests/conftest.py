@@ -33,11 +33,20 @@ def pytest_runtest_makereport(item, call):
 
 def login(driver, email, password):
     driver.get(f"{BASE_URL}/login")
-    driver.find_element("name", "email").send_keys(email)
-    driver.find_element("name", "password").send_keys(password)
+    email_input = driver.find_element("name", "email")
+    password_input = driver.find_element("name", "password")
+    submit = driver.find_element("css selector", "[data-testid='login-submit']")
     driver.execute_script(
-        "arguments[0].click();",
-        driver.find_element("css selector", "[data-testid='login-submit']"),
+        "arguments[0].value = arguments[2]; "
+        "arguments[1].value = arguments[3]; "
+        "arguments[0].dispatchEvent(new Event('input', {bubbles: true})); "
+        "arguments[1].dispatchEvent(new Event('input', {bubbles: true})); "
+        "arguments[4].closest('form').requestSubmit(arguments[4]);",
+        email_input,
+        password_input,
+        email,
+        password,
+        submit,
     )
     WebDriverWait(driver, 15).until(
         lambda d: "/dashboard" in d.current_url

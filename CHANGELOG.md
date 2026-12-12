@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.10 - 2026-12-13
+- Merged the local Selenium reliability fixes verified on Raiyan's PC (31 automated tests and all 30 Selenium tests passed) into the v1.0.9 hardening instead of replacing it. The login helper and the TC06, TC15, TC23, TC24 and TC29 flows now set form values explicitly, dispatch input/change events where needed, and submit through the browser's native requestSubmit() while retaining the real routes and CSRF fields; TC06 waits for the server rejection redirect before asserting the invalid-login message, avoiding polling during navigation and the WebDriver "unhandled inspector error". TC15/TC16 wait for the meal-date input before setting it. static/app.js now builds the minimum meal date from the local year, month and day instead of a UTC ISO date, which can differ from the user's calendar date near midnight. The v1.0.9 js_click() helper and 15-second waits are retained for the remaining flows. app.py was not changed.
+
 ## 1.0.9 - 2026-12-11
 - Hardened the Selenium suite for full 30-test runs: every button/link click now goes through a js_click() helper (JavaScript click) instead of Selenium's mouse click, after the Logout click was proven to land but do nothing in headed Chrome and the same flakiness showed up in submit buttons (different tests failed on different full-suite runs — TC15/TC16, then TC23/TC24, then TC21/TC29 — while each passed in small groups). A JavaScript click still runs the browser's own form validation, unlike form.submit(), so TC10's short-password block and the other validation tests still work. Waits raised from 10 to 15 seconds for headroom on a modest laptop. Verified: 31 automated tests passed, 30 Selenium tests collected.
 

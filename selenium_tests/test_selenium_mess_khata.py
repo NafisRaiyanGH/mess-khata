@@ -98,16 +98,29 @@ def test_TC05_wrong_password_stays_on_login(driver):
 
 def test_TC06_sql_injection_does_not_bypass_login(driver):
     driver.get(f"{BASE_URL}/login")
+    email_input = driver.find_element(By.NAME, "email")
+    password_input = driver.find_element(By.NAME, "password")
+    submit = by_testid(driver, "login-submit")
     # The email field is type="email", so Chrome would block the injection
-    # string before it ever reaches the server. Disable browser validation
-    # so the server itself must reject the injection attempt.
+    # string before it ever reaches the server. Disable browser validation,
+    # set the payload explicitly, and submit through requestSubmit() so the
+    # server itself must reject the injection attempt. Waiting for the
+    # rejection redirect avoids polling the page during navigation, which
+    # previously caused a WebDriver "unhandled inspector error".
     driver.execute_script(
-        "document.querySelector('form').setAttribute('novalidate', 'novalidate')"
+        "const form = arguments[0].closest('form'); "
+        "form.noValidate = true; "
+        "arguments[0].value = arguments[2]; "
+        "arguments[1].value = arguments[3]; "
+        "form.requestSubmit(arguments[4]);",
+        email_input,
+        password_input,
+        "' OR '1'='1",
+        "' OR '1'='1",
+        submit,
     )
-    driver.find_element(By.NAME, "email").send_keys("' OR '1'='1")
-    driver.find_element(By.NAME, "password").send_keys("' OR '1'='1")
-    js_click(driver, by_testid(driver, "login-submit"))
-    wait_text(driver, "Invalid email or password")
+    wait_url(driver, "/login?error=")
+    assert "Invalid email or password" in driver.page_source
     assert "/dashboard" not in driver.current_url
     assert "/login" in driver.current_url
 
@@ -136,7 +149,7 @@ def test_TC09_duplicate_email_rejected(driver):
     driver.find_element(By.NAME, "email").send_keys("member@messkhata.test")
     driver.find_element(By.NAME, "password").send_keys("Student@123")
     js_click(driver, by_testid(driver, "register-submit"))
-    WebDriverWait(driver, 10).until(
+    WebDriverWait(driver, 15).until(
         EC.text_to_be_present_in_element(
             (By.TAG_NAME, "body"), "This email is already registered."
         )
@@ -191,8 +204,15 @@ def test_TC15_member_saves_future_meals(driver):
     login(driver, "member@messkhata.test", "Member@123")
     driver.get(f"{BASE_URL}/meals")
     tomorrow = (date.today() + timedelta(days=1)).isoformat()
-    date_input = driver.find_element(By.NAME, "meal_date")
-    driver.execute_script("arguments[0].value = arguments[1];", date_input, tomorrow)
+    date_input = WebDriverWait(driver, 15).until(
+        EC.presence_of_element_located((By.NAME, "meal_date"))
+    )
+    driver.execute_script(
+        "arguments[0].value = arguments[1]; "
+        "arguments[0].dispatchEvent(new Event('change', {bubbles: true}));",
+        date_input,
+        tomorrow,
+    )
     for meal in ("breakfast", "lunch"):
         box = driver.find_element(By.NAME, meal)
         if not box.is_selected():
@@ -200,7 +220,10 @@ def test_TC15_member_saves_future_meals(driver):
     dinner = driver.find_element(By.NAME, "dinner")
     if dinner.is_selected():
         js_click(driver, dinner)
-    js_click(driver, by_testid(driver, "save-meals-submit"))
+    driver.execute_script(
+        "arguments[0].closest('form').requestSubmit();",
+        by_testid(driver, "save-meals-submit"),
+    )
     wait_text(driver, "Meal preference saved")
     assert "Meal preference saved" in driver.page_source
 
@@ -209,7 +232,9 @@ def test_TC16_past_meal_date_rejected(driver):
     login(driver, "member@messkhata.test", "Member@123")
     driver.get(f"{BASE_URL}/meals")
     yesterday = (date.today() - timedelta(days=1)).isoformat()
-    date_input = driver.find_element(By.NAME, "meal_date")
+    date_input = WebDriverWait(driver, 15).until(
+        EC.presence_of_element_located((By.NAME, "meal_date"))
+    )
     driver.execute_script(
         "arguments[0].removeAttribute('min'); arguments[0].value = arguments[1];",
         date_input, yesterday,
@@ -288,9 +313,22 @@ def test_TC23_member_submits_request(driver):
     login(driver, "member@messkhata.test", "Member@123")
     driver.get(f"{BASE_URL}/requests")
     title = f"Selenium request {int(time.time())}"
-    driver.find_element(By.NAME, "title").send_keys(title)
-    driver.find_element(By.NAME, "details").send_keys("Please buy eggs.")
-    js_click(driver, by_testid(driver, "submit-request-submit"))
+    title_input = WebDriverWait(driver, 15).until(
+        EC.element_to_be_clickable((By.NAME, "title"))
+    )
+    details_input = driver.find_element(By.NAME, "details")
+    driver.execute_script(
+        "arguments[0].value = arguments[2]; "
+        "arguments[1].value = arguments[3]; "
+        "arguments[0].dispatchEvent(new Event('input', {bubbles: true})); "
+        "arguments[1].dispatchEvent(new Event('input', {bubbles: true})); "
+        "arguments[4].closest('form').requestSubmit();",
+        title_input,
+        details_input,
+        title,
+        "Please buy eggs.",
+        by_testid(driver, "submit-request-submit"),
+    )
     wait_text(driver, "Request submitted")
     assert "Request submitted" in driver.page_source
     assert title in driver.page_source
@@ -300,20 +338,37 @@ def test_TC24_admin_approves_request(driver):
     title = f"Approve me {int(time.time() * 1000)}"
     login(driver, "member@messkhata.test", "Member@123")
     driver.get(f"{BASE_URL}/requests")
-    driver.find_element(By.NAME, "title").send_keys(title)
-    driver.find_element(By.NAME, "details").send_keys("Please approve.")
-    js_click(driver, by_testid(driver, "submit-request-submit"))
+    title_input = WebDriverWait(driver, 15).until(
+        EC.element_to_be_clickable((By.NAME, "title"))
+    )
+    details_input = driver.find_element(By.NAME, "details")
+    driver.execute_script(
+        "arguments[0].value = arguments[2]; "
+        "arguments[1].value = arguments[3]; "
+        "arguments[0].dispatchEvent(new Event('input', {bubbles: true})); "
+        "arguments[1].dispatchEvent(new Event('input', {bubbles: true})); "
+        "arguments[4].closest('form').requestSubmit();",
+        title_input,
+        details_input,
+        title,
+        "Please approve.",
+        by_testid(driver, "submit-request-submit"),
+    )
     wait_text(driver, "Request submitted")
     logout(driver)
     login(driver, "admin@messkhata.test", "Admin@123")
     driver.get(f"{BASE_URL}/requests")
-    row = WebDriverWait(driver, 10).until(
+    row = WebDriverWait(driver, 15).until(
         EC.presence_of_element_located(
             (By.XPATH, f"//tr[contains(., '{title}')]")
         )
     )
     Select(row.find_element(By.NAME, "status")).select_by_visible_text("Approved")
-    js_click(driver, row.find_element(By.XPATH, ".//button[text()='Update']"))
+    update_button = row.find_element(By.XPATH, ".//button[text()='Update']")
+    driver.execute_script(
+        "arguments[0].closest('form').requestSubmit(arguments[0]);",
+        update_button,
+    )
     wait_text(driver, "Request status updated")
     assert "Request status updated" in driver.page_source
     row = driver.find_element(By.XPATH, f"//tr[contains(., '{title}')]")
@@ -353,9 +408,22 @@ def test_TC28_logout_blocks_dashboard(driver):
 def test_TC29_xss_text_is_escaped(driver):
     login(driver, "member@messkhata.test", "Member@123")
     driver.get(f"{BASE_URL}/requests")
-    driver.find_element(By.NAME, "title").send_keys("<script>alert(1)</script>")
-    driver.find_element(By.NAME, "details").send_keys("xss check")
-    js_click(driver, by_testid(driver, "submit-request-submit"))
+    title_input = WebDriverWait(driver, 15).until(
+        EC.element_to_be_clickable((By.NAME, "title"))
+    )
+    details_input = driver.find_element(By.NAME, "details")
+    driver.execute_script(
+        "arguments[0].value = arguments[2]; "
+        "arguments[1].value = arguments[3]; "
+        "arguments[0].dispatchEvent(new Event('input', {bubbles: true})); "
+        "arguments[1].dispatchEvent(new Event('input', {bubbles: true})); "
+        "arguments[4].closest('form').requestSubmit();",
+        title_input,
+        details_input,
+        "<script>alert(1)</script>",
+        "xss check",
+        by_testid(driver, "submit-request-submit"),
+    )
     wait_text(driver, "xss check")
     assert "<script>alert(1)</script>" not in driver.page_source
     assert "&lt;script&gt;" in driver.page_source
